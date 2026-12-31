@@ -2,1051 +2,302 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Bunker Digital SCADA v14.7 (Clean Core)</title>
-    
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ByFINANCE · Búnker SCADA V16 (PC)</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
-    
+
     <style>
-        /* Paleta HMI Alto Desempeño: Neutros para lo normal, vivos para alarmas */
-        :root { 
-            --bg-body: #0d1117; 
-            --bg-panel: #161b22; 
-            --bg-subpanel: #21262d; 
-            --text-main: #c9d1d9; 
-            --text-muted: #8b949e; 
-            --border-color: #30363d; 
-            --input-bg: #010409; 
-            --item-hover: #1f2428; 
-            --color-guardar: #238636; 
-            --color-ingresos: #238636; 
-            --color-gastos: #da3633;  
-            --color-saldo: #2ea043; 
-            --color-edit: #d29922; 
-            --color-fuga: #f85149; 
-            --color-proyectado: #58a6ff; 
-            --color-telegram: #0088cc; 
-            --color-infra: #a371f7; 
-            --color-flota: #00bcd4; 
+        /* HMI de alto desempeño: neutro para lo normal, color solo para alarmas. */
+        :root {
+            --fondo: #0d1117; --panel: #161b22; --sub: #21262d; --texto: #c9d1d9; --mudo: #8b949e;
+            --borde: #30363d; --campo: #010409; --morado: #a371f7; --verde: #2ea043; --rojo: #f85149; --ambar: #d29922;
+            color-scheme: dark;
         }
-        body.light-theme { --bg-body: #f0f2f5; --bg-panel: #ffffff; --bg-subpanel: #f8f9fa; --text-main: #24292e; --text-muted: #57606a; --border-color: #d0d7de; --input-bg: #ffffff; --item-hover: #e1e4e8; }
-        * { box-sizing: border-box; transition: background-color 0.3s, border-color 0.3s; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body.light { --fondo: #f0f2f5; --panel: #ffffff; --sub: #f6f8fa; --texto: #24292e; --mudo: #57606a; --borde: #d0d7de; --campo: #ffffff; color-scheme: light; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--fondo); color: var(--texto); font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: var(--bg-body); }
-        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 10px; border: 2px solid var(--bg-body); }
-        ::-webkit-scrollbar-thumb:hover { background: var(--color-guardar); }
+        #login-screen { position: fixed; inset: 0; background: #030508; display: flex; align-items: center; justify-content: center; z-index: 10000; text-align: center; }
+        #login-screen.oculto { display: none; }
+        .login-box { padding: 48px 70px; background: #0d1117; border: 1px solid #30363d; border-radius: 14px; box-shadow: 0 0 80px rgba(163, 113, 247, .18); color: #fff; }
+        .login-box h1 { margin: 8px 0 2px; font-size: 2.8rem; letter-spacing: 2px; }
+        .login-box p { color: #a371f7; font-family: monospace; font-weight: 700; letter-spacing: 3px; margin: 0 0 28px; }
+        .btn-google { background: #fff; color: #000; border: none; padding: 13px 26px; border-radius: 8px; font-weight: 900; cursor: pointer; font-size: 1rem; }
 
-        body { background-color: var(--bg-body); background-image: radial-gradient(rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 25px 25px; margin: 0; padding: 0; color: var(--text-main); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-        .app-container { display: none; width: 100%; height: 100vh; padding: 10px; flex-direction: column; gap: 10px; margin: 0 auto; max-width: 2560px; overflow: hidden;}
-        .app-container.active-app { display: flex; }
+        #app { display: none; max-width: 2200px; margin: 0 auto; padding: 0 14px 90px; }
+        #app.on { display: block; }
 
-        #login-screen { position: fixed; inset: 0; background: #030508; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10000; text-align: center; }
-        .login-box { padding: 40px; background: #0d1117; border: 1px solid var(--border-color); border-radius: 12px; box-shadow: 0 0 80px rgba(31, 111, 235, 0.15); }
-        .btn-google { background: #fff; color: #000; border: none; padding: 12px 24px; border-radius: 6px; font-weight: 900; cursor: pointer; display: flex; align-items: center; gap: 10px; margin-top: 20px; font-size: 1rem; }
+        .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--borde); border-top: 3px solid var(--morado); position: sticky; top: 0; background: var(--fondo); z-index: 100; }
+        .marca { display: flex; align-items: center; gap: 10px; }
+        .marca b { font-size: 1.3rem; letter-spacing: 1px; display: block; line-height: 1.1; }
+        .marca small { font-family: monospace; letter-spacing: 3px; color: var(--mudo); font-size: .62rem; }
+        #usuario { border-left: 1px solid var(--borde); padding-left: 12px; margin-left: 4px; color: var(--morado); font-weight: 900; text-transform: uppercase; font-size: .72rem; }
+        .tabs, .acciones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .tabs .btn { padding: 8px 22px; }
+        .tabs .btn.on { border-color: var(--morado); background: rgba(163, 113, 247, .16); color: var(--texto); box-shadow: 0 0 12px rgba(163, 113, 247, .25); }
+        #cronos { font-family: 'Courier New', monospace; font-weight: 900; font-size: .78rem; border: 1px solid var(--borde); border-radius: 6px; padding: 6px 10px; background: var(--campo); }
 
-        .header-titles { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; flex-shrink: 0;}
-        h2 { color: var(--text-main); margin: 0; font-size: 1.3rem; font-weight: 900; letter-spacing: 2px; }
-        .scada-badge { background: linear-gradient(90deg, #1f6feb, #8c9eff); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; vertical-align: top; margin-left: 5px; font-family: monospace; text-shadow: 0 2px 4px rgba(0,0,0,0.5);}
-        .cronos { font-family: 'Courier New', Courier, monospace; font-size: 0.9rem; font-weight: 900; color: var(--color-saldo); background: var(--input-bg); padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(46, 160, 67, 0.3); text-shadow: 0 0 10px rgba(46, 160, 67, 0.4);}
-        .system-btns { display: flex; gap: 8px; align-items: center; }
-        .btn-sys { background: var(--bg-subpanel); color: var(--text-main); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: 800; font-size: 0.7rem; text-transform: uppercase; transition: all 0.2s;}
-        .btn-sys:hover { border-color: var(--color-ingresos); background: rgba(31, 111, 235, 0.1); }
-        .time-navigator-panel { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.4); border-left: 4px solid var(--color-ingresos); flex-shrink: 0;}
-        .nav-select { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 4px 12px; border-radius: 4px; font-weight: 800; text-transform: uppercase; font-size: 0.8rem; outline: none; cursor: pointer;}
-        .nav-badge { font-family: monospace; background: rgba(31, 111, 235, 0.1); color: #79c0ff; border: 1px solid rgba(31, 111, 235, 0.3); padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.5px; }
-        @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .barra-ciclo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border: 1px solid var(--borde); border-left: 4px solid var(--morado); border-radius: 10px; padding: 8px 14px; margin: 10px 0; }
+        .barra-ciclo .grupo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .barra-ciclo select, .barra-ciclo input[type="date"] { width: auto; }
+        #rango { font-family: monospace; font-weight: 900; color: var(--morado); }
+        #ciclo-estado { font-size: .7rem; color: var(--mudo); text-transform: uppercase; }
+        #ciclo-caja { display: flex; gap: 6px; align-items: center; }
+        #sueldo { width: 170px; text-align: right; font-family: monospace; font-weight: 900; font-size: 1.1rem; }
 
-        .kpi-row { display: grid; gap: 10px; flex-shrink: 0; }
-        .kpi-card { padding: 12px 15px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-panel); border-top: 4px solid var(--border-color); position: relative; overflow: hidden; box-shadow: none;}
-        .kpi-card h4 { margin: 0 0 4px 0; font-size: 0.6rem; text-transform: uppercase; color: var(--text-muted); font-weight: 800; letter-spacing: 0.5px;}
-        .kpi-card .value { margin: 0; font-size: 1.15rem; font-weight: 900; color: var(--text-main); font-family: monospace; display: flex; align-items: center; white-space: nowrap; overflow: hidden;}
-        .kpi-card .value span { color: var(--text-muted); font-size: 0.95rem; margin-right: 2px;}
-        .kpi-saldo { background: rgba(46, 160, 67, 0.02); border-color: rgba(46, 160, 67, 0.4); border-top: 4px solid var(--color-saldo);}
-        .kpi-saldo h4 { color: var(--color-saldo); }
-        .kpi-saldo .value { text-shadow: 0 0 15px rgba(46, 160, 67, 0.4); }
-        .kpi-proyectado { background: rgba(88, 166, 255, 0.05); border-color: rgba(88, 166, 255, 0.4); border-top: 4px solid #58a6ff;}
-        .kpi-proyectado h4 { color: #58a6ff; }
+        .cabina { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 2fr); gap: 10px; }
+        #kpis, #tc-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+        #semaforos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0; }
+        #revision { margin-bottom: 10px; }
 
-        .context-charts { display: grid; gap: 15px; padding: 15px; border-bottom: 1px solid var(--border-color); flex-shrink: 0;}
-        .context-charts.flujo { grid-template-columns: repeat(3, 1fr); background: rgba(31, 111, 235, 0.03); }
-        .context-charts.tc { grid-template-columns: repeat(2, 1fr); background: rgba(248, 81, 73, 0.03); }
+        .vista { display: none; }
+        .vista.on { display: block; }
+        .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; min-width: 0; }
+        .panel > h3, .barra-panel { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--borde); font-size: .76rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mudo); }
+        .barra-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+        .charts { display: grid; grid-template-columns: 1.4fr 1.2fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .charts.dos { grid-template-columns: 2fr 1fr; margin-top: 10px; }
+        .grafica { padding: 10px 12px; }
+        .grafica h5 { margin: 0 0 6px; font-size: .66rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mudo); display: flex; justify-content: space-between; gap: 8px; }
+        .lienzo { position: relative; height: 210px; }
 
-        .chart-box { background: var(--bg-subpanel); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; position: relative; box-shadow: inset 0 0 20px rgba(0,0,0,0.5);}
-        .chart-box h5 { margin: 0 0 8px 0; font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 900; z-index: 10; text-align: center;}
-        .canvas-container { position: relative; flex-grow: 1; height: 190px; width: 100%; }
-        .bd-overlay-kpis { position: absolute; top: 10px; width: calc(100% - 24px); display: flex; justify-content: space-between; z-index: 20; pointer-events: none;}
-        .bd-badge { padding: 2px 8px; font-size: 0.65rem; font-weight: 900; color: var(--text-main); background: rgba(0,0,0,0.6); border-radius: 4px; border: 1px solid var(--border-color); backdrop-filter: blur(2px);}
+        .cuerpo { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr); gap: 10px; align-items: start; }
+        .lateral { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .relleno { padding: 10px; max-height: 420px; overflow: auto; }
+        #buscar { max-width: 360px; }
+        #sel-barra, #tc-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; background: var(--sub); border-bottom: 1px solid var(--morado); font-size: .78rem; font-weight: 800; }
+        #sel-cat { width: 230px; }
+        .tabla-scroll { overflow: auto; max-height: 72vh; }
+        .grid { width: 100%; border-collapse: collapse; text-align: left; }
+        .grid th { position: sticky; top: 0; z-index: 2; background: var(--sub); padding: 11px 12px; font-size: .66rem; text-transform: uppercase; letter-spacing: .5px; color: var(--mudo); white-space: nowrap; }
+        .grid th[data-act] { cursor: pointer; }
+        .grid td { padding: 15px 12px; border-bottom: 1px solid var(--borde); font-size: .82rem; white-space: nowrap; vertical-align: middle; }
+        .grid tbody tr:hover { background: rgba(163, 113, 247, .08); }
+        .grid td.d { width: 100%; max-width: 0; min-width: 220px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: .9rem; }
+        .grid td.n, .grid th.n { text-align: right; font-family: ui-monospace, monospace; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .grid td.f small { color: var(--mudo); margin-left: 4px; }
+        .grid td.c { font-size: .68rem; font-weight: 800; text-transform: uppercase; color: var(--mudo); }
+        .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+        .fbar { height: 3px; margin-top: 5px; background: rgba(127, 127, 127, .2); }
+        .fbar i { display: block; height: 100%; background: var(--rojo); }
+        .grid tr.mes td { background: rgba(248, 81, 73, .08); border-top: 2px solid rgba(248, 81, 73, .45); }
+        .grid tr.mes small { display: block; color: var(--mudo); font-size: .68rem; }
 
-        .command-ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: linear-gradient(90deg, var(--bg-panel) 0%, rgba(31, 111, 235, 0.08) 100%); border: 1px solid var(--border-color); border-left: 4px solid var(--color-edit); padding: 15px 20px; border-radius: 8px; flex-shrink: 0; box-shadow: 0 5px 20px rgba(0,0,0,0.3);}
-        .ribbon-title { font-size: 0.7rem; font-weight: 900; color: var(--color-edit); text-transform: uppercase; letter-spacing: 1px; writing-mode: vertical-lr; transform: rotate(180deg); margin: 0 5px 0 0; text-align: center; text-shadow: 0 0 10px rgba(210, 153, 34, 0.5); display: flex; align-items: center; justify-content: center; }
+        .tc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .tc-head h2 { margin: 0; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+        .tc-total { color: var(--rojo); font-family: monospace; font-weight: 900; font-size: 1.3rem; }
+        .sim { display: flex; flex-direction: column; gap: 10px; justify-content: center; align-items: center; min-height: 210px; }
+        .sim .inp { max-width: 240px; text-align: right; font-family: monospace; font-weight: 900; font-size: 1.15rem; }
 
-        .form-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
-        .form-group.sm { flex: 0.5; min-width: 80px; }
-        .form-group.lg { flex: 2; min-width: 200px; }
-        .form-group label { font-size: 0.6rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;}
-        .form-control { background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-color); padding: 8px 10px; border-radius: 6px; font-size: 0.85rem; outline: none; width: 100%; height: 38px; font-family: 'Segoe UI', sans-serif;}
-        .form-control:focus { border-color: var(--color-edit); box-shadow: 0 0 0 1px var(--color-edit); }
-        .btn-ribbon { background: var(--color-edit); color: #000; border: none; border-radius: 6px; font-weight: 900; padding: 0 25px; height: 34px; cursor: pointer; text-transform: uppercase; font-size: 0.85rem; transition: transform 0.1s, box-shadow 0.2s; white-space: nowrap; box-shadow: 0 0 15px rgba(210, 153, 34, 0.4);}
-        .btn-ribbon:active { transform: scale(0.95); }
-        
-        .dual-core { display: flex; gap: 15px; flex: 1 1 0px; min-height: 0; overflow: hidden; }
-        .core-panel { background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; position: relative; box-shadow: 0 5px 25px rgba(0,0,0,0.2); flex: 1; transition: flex 0.3s ease;}
-        .core-panel.hidden { display: none; }
-        .core-header { padding: 12px 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.3); flex-shrink: 0;}
-        .core-title { font-size: 0.95rem; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px;}
-        .core-body { flex: 1 1 0px; overflow-y: auto; overflow-x: hidden; padding: 0; scrollbar-width: thin; scrollbar-color: var(--border-color) var(--bg-body); display: flex; flex-direction: column;}
+        #modal-form .modal-box { max-width: 650px; padding-bottom: 20px; }
 
-        .data-grid { width: 100%; border-collapse: collapse; text-align: left; font-family: 'Segoe UI', sans-serif;}
-        .data-grid th { position: sticky; top: 0; background: var(--bg-subpanel); padding: 12px 15px; font-size: 0.70rem; color: var(--text-muted); text-transform: uppercase; z-index: 10; border-bottom: 2px solid var(--border-color); letter-spacing: 0.5px; cursor: pointer; }
-        .data-grid td { padding: 14px 15px; font-size: 0.80rem; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
-        .data-grid tbody tr:nth-child(odd) { background-color: rgba(255,255,255,0.01); }
-        .data-grid tbody tr:hover { background-color: var(--item-hover); }
-        .col-monto { text-align: right; font-family: monospace; font-weight: bold; font-size: 0.9rem; }
-        .col-hora { font-size: 0.65rem; color: var(--text-muted); margin-left: 5px; }
-        .col-desc { color: var(--text-main); font-weight: 600; }
-        .cat-badge { font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: var(--text-muted); font-weight: 600;}
-        .impact-icon { font-weight: 900; margin-right: 5px; }
-
-        .fugas-mini-kpi { display: flex; align-items: center; gap: 10px; background: var(--input-bg); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 20px; box-shadow: inset 0 0 10px rgba(0,0,0,0.5);}
-        .fugas-mini-kpi span { font-size: 0.7rem; font-weight: 800; color: var(--text-muted); }
-        .fugas-mini-kpi strong { font-size: 0.85rem; font-weight: 900; color: var(--color-fuga); font-family: monospace; text-shadow: 0 0 10px rgba(248, 81, 73, 0.4);}
-
-        .tc-impact-box { background: rgba(248, 81, 73, 0.1); border: 1px solid rgba(248, 81, 73, 0.4); border-radius: 6px; padding: 6px 15px; display: flex; gap: 15px; align-items: center; box-shadow: 0 0 15px rgba(248, 81, 73, 0.15); border-left: 4px solid var(--color-fuga);}
-        .tc-impact-box span { font-size: 0.75rem; font-weight: 900; color: var(--color-fuga); text-transform: uppercase; letter-spacing: 1px;}
-        .tc-impact-box strong { font-size: 1.1rem; font-family: monospace; font-weight: 900; color: var(--color-fuga); text-shadow: 0 0 10px rgba(248, 81, 73, 0.4);}
-
-        .floating-mass-actions { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1c2128; border: 1px solid var(--color-edit); border-radius: 50px; padding: 8px 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); z-index: 9999; }
-
-        #modal-historian { position: fixed; inset: 0; background: rgba(3, 5, 8, 0.95); z-index: 25000; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); padding: 20px; }
-        .hist-box { position: relative; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 12px; width: 100%; max-width: 600px; box-shadow: 0 0 40px rgba(248, 81, 73, 0.2); overflow: hidden; border-top: 4px solid var(--color-fuga); display: flex; flex-direction: column; max-height: 85vh;}
-        .hist-header { padding: 15px 20px; background: rgba(0,0,0,0.3); border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;}
-        .hist-body { padding: 20px; overflow-y: auto; flex-grow: 1;}
-
-        .log-item { display: flex; gap: 15px; padding: 15px; border-radius: 12px; margin-bottom: 12px; background: rgba(255,255,255,0.02); border: 1px solid transparent; align-items: center; }
-        .log-icon { font-size: 1.8rem; background: rgba(0,0,0,0.2); width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0;}
-        .log-content { flex: 1; line-height: 1.3; }
-        .log-content strong { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
-        .log-content div.log-date { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
-        .log-content span { font-family: monospace; font-size: 1.2rem; font-weight: 900; }
-        .log-item.critical { border-color: rgba(248,81,73,0.4); background: linear-gradient(90deg, rgba(248,81,73,0.05), transparent); }
-        .log-item.critical strong, .log-item.critical span { color: var(--color-fuga); }
-        .log-item.warning { border-color: rgba(255,152,0,0.4); background: linear-gradient(90deg, rgba(255,152,0,0.05), transparent); }
-        .log-item.warning strong, .log-item.warning span { color: #ff9800; }
-
-        #modal-dia-cero { position: fixed; inset: 0; background: rgba(3, 5, 8, 0.95); z-index: 20000; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); padding: 10px; }
-        .pv-container { position: relative; background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 16px; width: 100%; max-width: 1150px; max-height: 95vh; box-shadow: 0 0 50px rgba(255, 152, 0, 0.2); display: flex; flex-direction: column; border-top: 4px solid #ff9800; }
-        .pv-header { padding: 15px 20px; text-align: center; border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.3); flex-shrink:0;}
-        .pv-title { font-size: 1.3rem; font-weight: 900; color: #ff9800; letter-spacing: 2px; margin: 0; text-transform: uppercase; }
-        .pv-subtitle { font-size: 0.75rem; color: var(--text-muted); font-family: monospace; margin-top: 4px; }
-        .pv-tank-wrapper { padding: 15px 20px; border-bottom: 1px solid var(--border-color); flex-shrink:0;}
-        .pv-tank-label { display: flex; justify-content: space-between; font-weight: 900; font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
-        .pv-tank { width: 100%; height: 35px; background: rgba(255,255,255,0.05); border-radius: 20px; overflow: hidden; display: flex; border: 1px solid var(--border-color); box-shadow: inset 0 0 15px rgba(0,0,0,0.5); }
-        .pv-fill-rojo { background: linear-gradient(90deg, #b71c1c, var(--color-fuga)); height: 100%; transition: width 0.4s ease; }
-        .pv-fill-naranja { background: linear-gradient(90deg, #e65100, #ff9800); height: 100%; transition: width 0.4s ease; }
-        .pv-fill-verde { background: linear-gradient(90deg, #1b5e20, var(--color-saldo)); height: 100%; transition: width 0.4s ease; box-shadow: 0 0 20px rgba(46, 160, 67, 0.5); }
-        /* Silenciar el naranja del tanque Pre-Vuelo */
-        .pv-fill-naranja { background: linear-gradient(90deg, rgba(163, 113, 247, 0.2), rgba(163, 113, 247, 0.6)) !important; box-shadow: 0 0 15px rgba(163, 113, 247, 0.2) !important; }
-        .pv-liquidez-text { text-align: center; font-size: 2.5rem; font-weight: 900; color: var(--color-saldo); font-family: monospace; margin-top: 10px; text-shadow: 0 0 15px rgba(46, 160, 67, 0.4); }
-        .pv-certeza { font-size: 0.7rem; font-weight: bold; color: var(--text-muted); text-align: center; margin-top: 8px; text-transform: uppercase; letter-spacing: 1px;}
-        .pv-body { padding: 15px 20px; overflow-y: auto; flex-grow:1;}
-        .pv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
-        .pv-section { background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px; }
-        .pv-section-title { font-size: 0.7rem; font-weight: 900; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; color: var(--text-main); display:flex; align-items:center; gap:5px;}
-        .pv-input-group { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 5px;}
-        .pv-input-group label { font-size: 0.65rem; font-weight: 700; color: var(--text-muted); flex:1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-        .pv-input { background: var(--input-bg); border: 1px solid var(--border-color); color: var(--text-main); padding: 4px 6px; border-radius: 4px; font-family: monospace; font-size: 0.85rem; width: 135px; text-align: right; outline: none; font-weight: bold; transition: all 0.3s;}
-        .pv-input:focus { border-color: #ff9800; }
-        .pv-input.pagado { text-decoration: line-through; color: var(--text-muted); background: transparent; border-color: transparent;}
-
-        .btn-estado { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-panel); color: var(--text-muted); font-size: 0.7rem; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; font-weight: bold; flex-shrink: 0;}
-        .btn-estado.est { border-color: rgba(255, 152, 0, 0.4); color: #ff9800; background: rgba(255, 152, 0, 0.1); }
-        .btn-estado.real { border-color: rgba(31, 111, 235, 0.6); color: #58a6ff; background: rgba(31, 111, 235, 0.2); box-shadow: 0 0 8px rgba(31, 111, 235, 0.3);}
-        .btn-estado.pag { border-color: rgba(46, 160, 67, 0.6); color: var(--color-saldo); background: rgba(46, 160, 67, 0.2); box-shadow: 0 0 8px rgba(46, 160, 67, 0.3);}
-
-        .pv-footer { padding: 15px 20px; display: flex; gap: 15px; background: rgba(0,0,0,0.3); border-top: 1px solid var(--border-color); flex-shrink:0;}
-        .btn-pv-close { flex: 1; padding: 12px; background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); border-radius: 8px; font-weight: 900; cursor: pointer; text-transform: uppercase; font-size:0.9rem;}
-        .btn-pv-launch { flex: 2; padding: 12px; background: #ff9800; color: #000; border: none; border-radius: 8px; font-weight: 900; font-size: 1rem; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 0 15px rgba(255, 152, 0, 0.4); transition: transform 0.1s; }
-        .btn-pv-launch:active { transform: scale(0.98); }
-
-        /* 🛠️ MEJORA 4: Jerarquía de Alarmas (Top-Bar Triage) */
-        .kpi-card.alarma-critica { 
-            border-top-color: var(--color-fuga) !important; 
-            background: rgba(248, 81, 73, 0.08) !important; 
-            animation: pulsoAlarma 2s infinite; 
+        @media (max-width: 1250px) {
+            .cabina, .cuerpo, .charts, .charts.dos { grid-template-columns: minmax(0, 1fr); }
         }
-        @keyframes pulsoAlarma { 
-            0% { box-shadow: 0 0 0 rgba(248, 81, 73, 0); } 
-            50% { box-shadow: 0 0 20px rgba(248, 81, 73, 0.3); } 
-            100% { box-shadow: 0 0 0 rgba(248, 81, 73, 0); } 
-        }
-
-        /* 🛠️ MEJORA 5: Contraste de Cebra y Enfoque de Fila */
-        .data-grid tbody tr { transition: all 0.15s ease-in-out; }
-        .data-grid tbody tr:nth-child(odd) { background-color: rgba(255,255,255,0.02); }
-        .data-grid tbody tr:hover { 
-            background-color: rgba(31, 111, 235, 0.15) !important; 
-            box-shadow: inset 3px 0 0 var(--color-proyectado); 
-        }
-
-        /* 🛠️ MEJORA 3: Botón Safe-Escape (Abortar) */
-        .btn-abortar-pc { 
-            background: transparent; color: var(--text-muted); 
-            border: 1px dashed var(--text-muted); padding: 0 15px; 
-            height: 34px; border-radius: 6px; cursor: pointer; 
-            font-weight: 900; font-size: 0.75rem; transition: all 0.2s; 
-            display: none; margin-left: 5px;
-        }
-        .btn-abortar-pc:hover { 
-            color: var(--color-fuga); border-color: var(--color-fuga); 
-            background: rgba(248, 81, 73, 0.1); 
-        }
-        /* =========================================
-           🟣 FINTECH PURPLE OVERRIDE (PC EDITION)
-           ========================================= */
-        /* 1. Consola CMD: Borde y Título */
-        .command-ribbon { border-left: 4px solid var(--color-infra) !important; }
-        .ribbon-title { color: var(--color-infra) !important; text-shadow: 0 0 10px rgba(163, 113, 247, 0.5) !important; }
-        .command-ribbon .form-control:focus { border-color: var(--color-infra) !important; box-shadow: 0 0 0 1px var(--color-infra) !important; }
-
-        /* 2. Botón INYECTAR Premium (Chao Amarillo) */
-        .btn-ribbon { 
-            background: linear-gradient(135deg, var(--color-infra), #8a4af3) !important; 
-            color: #fff !important; 
-            box-shadow: 0 4px 15px rgba(163, 113, 247, 0.4) !important; 
-            border: none !important;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .btn-ribbon:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(163, 113, 247, 0.6) !important; }
-
-        /* 3. Precisión Numérica en Tabla PC */
-        .col-monto { font-variant-numeric: tabular-nums; font-family: monospace, sans-serif; letter-spacing: -0.5px; }
-        
-        /* 4. Efecto Hover "Mira Láser" en Tabla Diario */
-        .data-grid tbody tr:hover { 
-            background-color: rgba(163, 113, 247, 0.08) !important; 
-            box-shadow: inset 3px 0 0 var(--color-infra); 
-        }
-
-        /* 5. Animación de la Aurora PC */
-        @keyframes pulseAuroraPC { 
-            0% { transform: scale(1) translateX(0); opacity: 0.05; } 
-            100% { transform: scale(1.3) translateX(30px); opacity: 0.15; } 
-        }
-
-        /* 🟣 PURGA FINTECH V5: Neutralizar el Panel de Obligaciones */
-        #panel-terceros .text-warning, 
-        #listaTerceros span[style*="color:#d29922"],
-        #listaTerceros span[style*="color: #d29922"] {
-            color: #8b949e !important; /* Gris técnico limpio */
-            text-shadow: none !important;
-        }
-        /* Opcional: Si quieres que el ícono de la tuerca del título deje de ser amarillo */
-        .fa-cog[style*="color"], .fa-cogs[style*="color"] {
-            color: var(--text-muted) !important;
-        }
-        /* =========================================
-/* =========================================
-           🟣 FINTECH PURPLE OVERRIDE & PURGE V5 (PC EDITION)
-           ========================================= */
-
-        /* 1. Consola CMD y Botón Premium */
-        .command-ribbon { border-left: 4px solid var(--color-infra) !important; }
-        .ribbon-title { color: var(--color-infra) !important; text-shadow: 0 0 10px rgba(163, 113, 247, 0.5) !important; }
-        .command-ribbon .form-control:focus { border-color: var(--color-infra) !important; box-shadow: 0 0 0 1px var(--color-infra) !important; }
-        .btn-ribbon { 
-            background: linear-gradient(135deg, var(--color-infra), #8a4af3) !important; 
-            color: #fff !important; 
-            box-shadow: 0 4px 15px rgba(163, 113, 247, 0.4) !important; 
-            border: none !important;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        .btn-ribbon:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(163, 113, 247, 0.6) !important; }
-
-        /* 2. Navegador de Tiempo y Header (Chao Verde) */
-        .time-navigator-panel { border-left-color: var(--color-infra) !important; }
-        #navMesConceptual { color: var(--color-infra) !important; }
-        .nav-badge { color: var(--color-infra) !important; background: rgba(163, 113, 247, 0.1) !important; border-color: rgba(163, 113, 247, 0.3) !important; }
-        #user-display { color: var(--color-infra) !important; border-left-color: var(--border-color) !important; }
-        #badgeDias { color: var(--color-infra) !important; border-color: rgba(163, 113, 247, 0.3) !important; background: rgba(163, 113, 247, 0.1) !important;}
-
-        /* 3. Tarjetas KPI y Botones Sistema */
-        .kpi-saldo { border-top-color: var(--color-infra) !important; }
-        .kpi-proyectado { border-top-color: rgba(163, 113, 247, 0.3) !important; }
-        .kpi-saldo h4, .kpi-proyectado h4 { color: var(--text-muted) !important; }
-        .core-title span { color: var(--color-infra) !important; text-shadow: 0 0 10px rgba(163, 113, 247, 0.4) !important; }
-        .btn-sys { border-color: var(--border-color) !important; color: var(--text-muted) !important; background: transparent !important; }
-        .btn-sys:hover { border-color: var(--color-infra) !important; color: var(--color-infra) !important; background: rgba(163, 113, 247, 0.1) !important; }
-
-        /* 4. Jerarquía Visual: Balance Real Destacado */
-        .kpi-saldo {
-            background: linear-gradient(135deg, rgba(163, 113, 247, 0.08) 0%, transparent 100%) !important;
-            border: 1px solid var(--color-infra) !important;
-            box-shadow: 0 0 25px rgba(163, 113, 247, 0.15) !important;
-            transform: scale(1.02);
-            z-index: 10;
-        }
-        .kpi-saldo .value { font-size: 1.35rem !important; text-shadow: 0 0 10px rgba(163, 113, 247, 0.4) !important; }
-        .kpi-saldo:hover { transform: scale(1.05) translateY(-4px) !important; box-shadow: 0 10px 30px rgba(163, 113, 247, 0.3) !important; }
-
-        /* 5. Tabla PC: Precisión y Mira Láser */
-        .col-monto { font-variant-numeric: tabular-nums; font-family: monospace, sans-serif; letter-spacing: -0.5px; }
-        .data-grid tbody tr:hover { 
-            background-color: rgba(163, 113, 247, 0.08) !important; 
-            box-shadow: inset 3px 0 0 var(--color-infra); 
-        }
-
-        /* 6. Animación de la Aurora PC */
-        @keyframes pulseAuroraPC { 
-            0% { transform: scale(1) translateX(0); opacity: 0.05; } 
-            100% { transform: scale(1.3) translateX(30px); opacity: 0.15; } 
-        }
-
-        /* 7. Tanque Pre-Vuelo (Gradiente Morado) */
-        .pv-fill-verde { background: linear-gradient(90deg, #3b0764, var(--color-infra)) !important; box-shadow: 0 0 20px rgba(163, 113, 247, 0.4) !important; }
-        #widget-txt-liquidez { color: var(--color-infra) !important; text-shadow: 0 0 15px rgba(163, 113, 247, 0.4) !important; }
-        .pv-fill-naranja { background: linear-gradient(90deg, rgba(163, 113, 247, 0.2), rgba(163, 113, 247, 0.6)) !important; box-shadow: 0 0 15px rgba(163, 113, 247, 0.2) !important; }
-
-        /* 8. ☢️ BOTÓN NUCLEAR: Neutralizar el Panel de Obligaciones */
-        span[style*="color: var(--color-edit)"],
-        div[style*="color: var(--color-edit)"],
-        strong[style*="color: var(--color-edit)"],
-        span[style*="color:#d29922"],
-        span[style*="color: #d29922"] {
-             color: #8b949e !important;
-             text-shadow: none !important;
-        }
-        /* Rescatar el botón de edición y los ingresos/fugas para que no se vuelvan grises */
-        .btn-sys[style*="color: var(--color-edit)"] { color: inherit !important;}
-        span[style*="var(--color-ingresos)"] { color: var(--color-ingresos) !important; }
-        span[style*="var(--color-fuga)"] { color: var(--color-fuga) !important; }
-        
-        /* Limpiar iconos secundarios y botones */
-        i.fa-cog, i.fa-cogs, span.impact-icon { color: var(--text-muted) !important; }
-        button[onclick*="editarTercero"] { filter: grayscale(100%) opacity(0.5); transition: all 0.2s;}
-        button[onclick*="editarTercero"]:hover { filter: none; }
-        /* =========================================
-           🚀 PURGA FINTECH V7: REDISEÑO SIMULADOR DÍA CERO
-           ========================================= */
-        
-        /* 1. Contenedor Principal (Efecto Cristal Oscuro) */
-        .pv-container {
-            border-top: 4px solid var(--color-infra) !important;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 30px rgba(163, 113, 247, 0.15) !important;
-            background: linear-gradient(145deg, rgba(22, 27, 34, 0.95) 0%, rgba(13, 17, 23, 0.98) 100%) !important;
-            border-radius: 20px !important;
-        }
-        
-        /* 2. Cabecera y Título (Minimalista) */
-        .pv-header { background: transparent !important; border-bottom: 1px solid rgba(255,255,255,0.05) !important; }
-        .pv-title { color: var(--text-main) !important; letter-spacing: 3px !important; font-size: 1.2rem !important; }
-        
-        /* 3. Tarjetas Interiores (Secciones) */
-        .pv-section {
-            background: rgba(0,0,0,0.3) !important;
-            border: 1px solid rgba(255,255,255,0.05) !important;
-            border-radius: 12px !important;
-            box-shadow: inset 0 2px 10px rgba(0,0,0,0.2) !important;
-        }
-        .pv-section-title { 
-            border-bottom: 1px dashed rgba(255,255,255,0.05) !important; 
-            color: #8b949e !important; 
-            letter-spacing: 1px !important;
-        }
-        
-/* 🛠️ FIX: Ajuste de Grilla para evitar corte de la 4ta columna */
-        .pv-grid { gap: 10px !important; }
-        .pv-section { padding: 10px !important; }
-        .pv-input-group label { font-size: 0.58rem !important; }
-
-        /* 4. Inputs y Botones "EST" (Chao Naranja, Hola Gris Técnico) */
-        .pv-input { 
-            background: rgba(0,0,0,0.5) !important; 
-            border: 1px solid rgba(255,255,255,0.08) !important; 
-            border-radius: 8px !important; 
-            transition: all 0.3s ease !important;
-            /* Ajustes de tamaño compacto para que quepan las 4 columnas: */
-            max-width: 85px !important; 
-            font-size: 0.8rem !important; 
-            padding: 4px 6px !important;
-        }
-        .pv-input:focus { 
-            border-color: var(--color-infra) !important; 
-            box-shadow: 0 0 0 2px rgba(163, 113, 247, 0.2) !important; 
-        }
-        .btn-estado.est { 
-            background: rgba(139, 148, 158, 0.1) !important; 
-            color: #8b949e !important; 
-            border-color: rgba(139, 148, 158, 0.3) !important; 
-        }
-
-        /* 5. El Gran Botón de Arranque (Ahora Guardado en la Nube) */
-        .btn-pv-launch {
-            background: linear-gradient(135deg, var(--color-infra), #8a4af3) !important;
-            color: white !important;
-            box-shadow: 0 8px 25px rgba(163, 113, 247, 0.3) !important;
-            border-radius: 12px !important;
-            border: none !important;
-            letter-spacing: 2px !important;
-            transition: all 0.2s ease !important;
-        }
-        .btn-pv-launch:hover { 
-            transform: translateY(-2px) !important; 
-            box-shadow: 0 12px 30px rgba(163, 113, 247, 0.5) !important; 
-        }
-        .btn-pv-close {
-            border-radius: 12px !important;
-            background: rgba(255,255,255,0.03) !important;
-            border-color: rgba(255,255,255,0.1) !important;
-            transition: all 0.2s ease !important;
-        }
-        .btn-pv-close:hover {
-            background: rgba(255,255,255,0.08) !important;
-        }
-
-        /* 6. Tanque de Liquidez y Texto Central */
-        #pv-txt-liquidez { 
-            color: #fff !important; 
-            text-shadow: 0 0 20px rgba(255,255,255,0.2) !important; 
-            font-size: 3rem !important;
-        }
-        .pv-tank { 
-            border: 1px solid rgba(255,255,255,0.08) !important; 
-            height: 16px !important; 
-            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5) !important;
-        }
-        /* =========================================
-           📊 MÓDULO CENTRAL: DESGLOSE DE GASTOS (ACORDEÓN)
-           ========================================= */
-        .desglose-cat { 
-            background: rgba(255,255,255,0.02); 
-            border: 1px solid var(--border-color); 
-            border-radius: 8px; 
-            margin-bottom: 8px; 
-            overflow: hidden; 
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
-        }
-        .desglose-cat-header { 
-            padding: 12px 15px; 
-            display: flex; justify-content: space-between; align-items: center; 
-            cursor: pointer; user-select: none; transition: background 0.2s; 
-        }
-        .desglose-cat-header:hover { background: rgba(255,255,255,0.05); }
-        .desglose-cat-body { 
-            max-height: 0; overflow-y: auto; transition: max-height 0.4s ease-out; 
-            background: rgba(0,0,0,0.5); scrollbar-width: thin; 
-        }
-        .desglose-cat.active .desglose-cat-body { 
-            max-height: 350px; border-top: 1px dashed var(--border-color); 
-            box-shadow: inset 0 5px 10px rgba(0,0,0,0.3);
-        }
-        .desglose-item { 
-            padding: 10px 15px; display: flex; justify-content: space-between; 
-            font-size: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.03); 
-            color: var(--text-muted); transition: all 0.2s;
-        }
-        .desglose-item:last-child { border-bottom: none; }
-        .desglose-item:hover { background: rgba(163, 113, 247, 0.1); color: var(--text-main); }
+        @media (max-width: 800px) { #semaforos { grid-template-columns: 1fr 1fr; } }
     </style>
 </head>
-<body>
+<body data-vista="pc">
 
 <div id="login-screen">
-    <div class="login-box" style="display: flex; flex-direction: column; align-items: center; padding: 50px 70px;">
-        <svg width="80" height="80" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 0 20px rgba(163, 113, 247, 0.6)); margin-bottom: 20px;">
+    <div class="login-box">
+        <svg width="80" height="80" viewBox="0 0 512 512" aria-hidden="true">
             <circle cx="256" cy="256" r="210" fill="none" stroke="#a371f7" stroke-width="28"/>
             <text x="256" y="340" font-family="monospace" font-size="280" font-weight="900" fill="#a371f7" text-anchor="middle" opacity="0.3">$</text>
-            <text x="256" y="300" font-family="-apple-system, sans-serif" font-size="120" font-weight="900" fill="#ffffff" text-anchor="middle">By</text>
+            <text x="256" y="300" font-family="sans-serif" font-size="120" font-weight="900" fill="#ffffff" text-anchor="middle">By</text>
         </svg>
-        <h2 style="color:#fff; margin: 0 0 5px 0; font-weight:900; font-size:3rem; letter-spacing: 2px;">ByFINANCE</h2>
-        <p style="color:var(--color-infra); font-size:1rem; margin-bottom:30px; font-family: monospace; font-weight:bold; letter-spacing: 3px;">SCADA <span style="color:var(--text-muted);">V15.0 PC</span></p>
-        <button class="btn-google" onclick="loginWithGoogle()" style="box-shadow: 0 0 30px rgba(255,255,255,0.15); transition: transform 0.2s;">INICIAR ENLACE NEURAL</button>
+        <h1>ByFINANCE</h1>
+        <p>SCADA V16.0 PC</p>
+        <button class="btn-google" data-act="login">INICIAR ENLACE NEURAL</button>
     </div>
 </div>
 
-<div class="app-container" id="reportZone">
-    <!-- 🌌 EFECTO AURORA DE FONDO (PC) -->
-    <div style="position: fixed; top: -100px; left: 10%; width: 800px; height: 400px; background: var(--color-infra); filter: blur(150px); pointer-events: none; z-index: 0; animation: pulseAuroraPC 8s infinite alternate;"></div>
-    <div style="position: fixed; bottom: -150px; right: 5%; width: 600px; height: 300px; background: #1f6feb; filter: blur(180px); pointer-events: none; z-index: 0; opacity: 0.1; animation: pulseAuroraPC 10s infinite alternate-reverse;"></div>
-    <!-- ============================================== -->
-<!-- 🛸 BARRA MAESTRA UNIFICADA (HEADER)            -->
-<!-- ============================================== -->
-<div class="header-titles" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.3); border-top: 3px solid #a371f7;">
-
-    <!-- 1. ZONA IZQ: LOGO GIGANTE Y MARCA -->
-    <div style="display:flex; align-items:center; gap: 12px;">
-        <svg width="42" height="42" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 0 8px rgba(163, 113, 247, 0.4));">
-            <circle cx="256" cy="256" r="210" fill="none" stroke="#a371f7" stroke-width="24"/>
-            <text x="256" y="340" font-family="monospace" font-size="280" font-weight="900" fill="#a371f7" text-anchor="middle" opacity="0.3">$</text>
-            <text x="256" y="300" font-family="-apple-system, sans-serif" font-size="120" font-weight="900" fill="#ffffff" text-anchor="middle">By</text>
-        </svg>
-        <div style="display: flex; flex-direction: column; line-height: 1.1;">
-            <div style="font-size: 1.4rem; font-weight: 900; color: #fff; letter-spacing: 1px;">ByFINANCE</div>
-            <div style="font-size: 0.65rem; color: var(--text-muted); font-family: monospace; letter-spacing: 3px; margin-top: 3px;">
-                SCADA <span style="color: #a371f7; font-weight: 900;">V15.0</span>
-            </div>
+<div id="app">
+    <header class="top">
+        <div class="marca">
+            <svg width="40" height="40" viewBox="0 0 512 512" aria-hidden="true">
+                <circle cx="256" cy="256" r="210" fill="none" stroke="#a371f7" stroke-width="28"/>
+                <text x="256" y="340" font-family="monospace" font-size="280" font-weight="900" fill="#a371f7" text-anchor="middle" opacity="0.3">$</text>
+                <text x="256" y="300" font-family="sans-serif" font-size="120" font-weight="900" fill="currentColor" text-anchor="middle">By</text>
+            </svg>
+            <div><b>ByFINANCE</b><small>SCADA <span class="morado">V16.0</span></small></div>
+            <span id="usuario"></span>
         </div>
-        <div id="user-display" style="margin-left: 15px; padding-left: 15px; border-left: 1px solid var(--border-color); font-size: 0.75rem; color: var(--color-saldo); font-weight:900; text-transform:uppercase; letter-spacing: 1px;"></div>
-    </div>
-
-    <!-- 2. ZONA CENTRAL: NAVEGADOR DE MÓDULOS -->
-    <div style="display:flex; justify-content:center; gap:10px;">
-        <button class="btn-sys" id="tabBtnFlujo" onclick="switchPCPanel('main')" style="background:rgba(31, 111, 235, 0.1); border-color:var(--color-guardar); color:white; padding:8px 24px; font-size: 0.75rem; box-shadow: 0 0 10px rgba(31, 111, 235, 0.2);">1. FLUJO PRESENTE</button>
-        <button class="btn-sys" id="tabBtnTC" onclick="switchPCPanel('tc')" style="padding:8px 24px; font-size: 0.75rem;">2. MATRIZ TC</button>
-    </div>
-
-    <!-- 3. ZONA DER: RELOJ Y COMANDOS DE SISTEMA -->
-    <div class="system-btns" style="gap: 8px;">
-        <div id="cronos" class="cronos" style="font-size: 0.85rem; padding: 6px 15px;">--:--:--</div>
-        <button class="btn-sys" onclick="document.getElementById('modal-cmd').style.display='flex'" style="background: linear-gradient(135deg, var(--color-infra), #8a4af3); color: white; border: none; box-shadow: 0 0 15px rgba(163, 113, 247, 0.4); font-weight: 900; padding: 6px 20px; letter-spacing: 1px;">⚡ INYECTAR DATOS</button>
-        <button class="btn-sys" onclick="let b=this; b.innerHTML='⏳...'; b.style.opacity='0.7'; triggerSync(); setTimeout(()=>{b.innerHTML='🔄 SYNC'; b.style.opacity='1';}, 2500)" style="color:var(--color-saldo); border-color:rgba(46, 160, 67, 0.4); background:rgba(46, 160, 67, 0.1);" title="Forzar Sincronización">🔄 SYNC</button>
-        <button class="btn-sys" onclick="toggleLanguage()" style="color:#58a6ff; border-color:rgba(88,166,255,0.4);">🌐 ENG</button>
-        <button class="btn-sys" onclick="abrirHistorian()" style="color:var(--color-fuga); border-color:rgba(248,81,73,0.4);">⚠️ LOG</button>
-        <button class="btn-sys" onclick="abrirPreVuelo()" style="color:#ff9800; border-color:rgba(255,152,0,0.4); background:rgba(255,152,0,0.1);" data-en="🚀 PRE-FLIGHT">🚀 PRE-VUELO</button>
-        <button class="btn-sys" onclick="toggleTheme()">☀️/🌙</button>
-        <button class="btn-sys" onclick="logout()" style="color:var(--color-fuga); border-color:rgba(248,81,73,0.3);" data-en="🚪 LOGOUT">🚪 SALIR</button>
-    </div>
-
-</div>
-
-    <div style="display: flex; gap: 10px; flex-shrink: 0;">
-        <div class="time-navigator-panel">
-            <div style="display: flex; gap: 8px;">
-                <select id="navAnio" class="nav-select" onchange="aplicarCicloAlSistema()"><option value="2025">2025</option><option value="2026" selected>2026</option></select>
-                <select id="navMesConceptual" class="nav-select" onchange="aplicarCicloAlSistema()" style="color: var(--color-ingresos);"><option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option><option value="3" selected>Abril</option><option value="4">Mayo</option><option value="5">Junio</option><option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option><option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option></select>
-            </div>
-            <div id="navRangoBadge" class="nav-badge" style="margin-left: 10px;">--/-- al --/--</div>
+        <nav class="tabs">
+            <button class="btn on" data-act="ver" data-g="main" data-v="flujo">1. FLUJO PRESENTE</button>
+            <button class="btn" data-act="ver" data-g="main" data-v="tc">2. MATRIZ TC</button>
+        </nav>
+        <div class="acciones">
+            <span id="cronos">--:--:--</span>
+            <button class="btn btn-p" data-act="nuevo">⚡ INYECTAR</button>
+            <button class="btn" data-act="pv">🚀 <span data-en="DAY ZERO">DÍA CERO</span></button>
+            <button class="btn" data-act="alertas">⚠️ <span data-en="ALARMS">ALARMAS</span><span class="n-alertas" hidden></span></button>
+            <button class="btn" data-act="reglas">🎚️ <span data-en="RULES">REGLAS</span></button>
+            <button class="btn" data-act="sync" title="Forzar barrido de Gmail">🔄 SYNC</button>
+            <button class="btn" data-act="reporte" title="Compartir resumen">📨 <span data-en="REPORT">REPORTE</span></button>
+            <button class="btn" data-act="idioma">🌐 ENG/ESP</button>
+            <button class="btn" data-act="tema">☀️/🌙</button>
+            <button class="btn btn-d" data-act="logout">🚪 <span data-en="LOGOUT">SALIR</span></button>
         </div>
+    </header>
 
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-right: 10px; border-right: 1px solid var(--border-color); margin-right: 10px; justify-content: center;">
-            <span id="lblPeriodoViendo" style="font-size:0.55rem; color:var(--text-muted); font-weight:900; text-transform:uppercase; letter-spacing:1px;" data-en="FULL PERIOD">PERIODO COMPLETO</span>
-            <div style="display: flex; align-items: center;">
-                <button id="btnToggleFechas" class="btn-sys" style="border-style: dashed; border-color: var(--color-edit); color: var(--color-edit);" onclick="document.getElementById('cajaFechasCustom').style.display='flex'; this.style.display='none';">⚙️ AJUSTAR CICLO</button>
-                <div id="cajaFechasCustom" style="display: none; align-items: center; gap: 5px; animation: fadeSlideUp 0.3s;">
-                    <input type="date" id="filtroDesde" class="nav-select" onchange="guardarCicloManual()">
-                    <input type="date" id="filtroHasta" class="nav-select" onchange="guardarCicloManual()">
-                    <button class="btn-sys" onclick="resetearCicloManual()" style="border-color:var(--color-fuga); color:var(--color-fuga); padding: 4px 8px;" title="Restaurar ciclo automático">✖</button>
-                </div>
-            </div>
+    <div class="barra-ciclo">
+        <div class="grupo">
+            <select id="sel-anio" class="inp" data-chg="sel-anio" aria-label="Año"></select>
+            <select id="sel-mes" class="inp" data-chg="sel-mes" aria-label="Mes"></select>
+            <span id="rango">--</span>
+            <span id="ciclo-estado"></span>
+            <button class="btn btn-s" data-act="hoy"><span data-en="CURRENT CYCLE">CICLO ACTUAL</span></button>
+            <button class="btn btn-s" data-act="ciclo-ajustar">⚙️ <span data-en="ADJUST CYCLE">AJUSTAR CICLO</span></button>
+            <span id="ciclo-caja" hidden>
+                <input type="date" id="ciclo-desde" class="inp inp-s" data-chg="ciclo" aria-label="Desde">
+                <input type="date" id="ciclo-hasta" class="inp inp-s" data-chg="ciclo" aria-label="Hasta">
+                <button class="btn btn-s btn-d" data-act="ciclo-reset" title="Volver al ciclo automático">✖</button>
+            </span>
         </div>
-        
-        <div class="kpi-row" style="flex: 1; grid-template-columns: repeat(6, 1fr);">
-            <div class="kpi-card">
-                <h4 data-en="Monthly Budget">Presupuesto Mensual</h4>
-                <div class="value"><span>$</span><input type="text" id="inputSueldo" placeholder="NO ASIGNADO" style="background:transparent; border:none; color:var(--text-main); font-weight:900; width:100%; font-size:1.15rem; outline:none; font-family: monospace; padding:0; flex-grow:1;"></div>
-            </div>
-            <div class="kpi-card" id="cardArrastre" style="border-top-color: var(--color-fuga); display:none;">
-                <h4 style="color:var(--color-fuga);">Arrastre Línea (M-1)</h4>
-                <div class="value" style="color:var(--color-fuga);">$<span id="txtArrastreLinea">0</span></div>
-            </div>
-            <div class="kpi-card" style="border-top-color: var(--color-fuga);">
-                <h4>Carga Fija</h4>
-                <div class="value">$<span id="txtTotalFijos">0</span></div>
-            </div>
-            <div class="kpi-card" style="border-top-color: #ff9800;">
-                <h4>Carga Variable</h4>
-                <div class="value">$<span id="txtTotalOtros">0</span></div>
-            </div>
-            <div class="kpi-card kpi-saldo">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <h4 data-en="Net Balance">Balance Real</h4>
-                    <div id="badgeDias" style="font-size: 0.6rem; background: rgba(0,0,0,0.4); padding: 2px 4px; border-radius: 4px; font-weight: 800; color: var(--color-saldo); border: 1px solid rgba(46,160,67,0.3);">-- DÍAS</div>
-                </div>
-                <div class="value" style="margin-top:2px;">$<span id="txtSaldo">0</span></div>
-            </div>
-            <div class="kpi-card kpi-proyectado">
-                <h4 data-en="Projected Close">Saldo - TC</h4>
-                <div class="value">$<span id="txtProyectado">0</span></div>
-            </div>
+        <div class="grupo">
+            <label for="sueldo" class="nota"><span data-en="CYCLE SALARY">SUELDO DEL CICLO</span></label>
+            <input type="text" id="sueldo" class="inp" data-chg="sueldo" data-inp="miles" inputmode="numeric" placeholder="NO ASIGNADO" autocomplete="off">
         </div>
     </div>
 
-   
-
-    <div class="dual-core">
-        <!-- ============================================== -->
-        <!-- 🔴 PANEL 1: FLUJO PRESENTE + TERCEROS          -->
-        <!-- ============================================== -->
-        <div class="core-panel" id="panelMain" ondragover="dragOverPanel(event, 'main')" ondragleave="dragLeavePanel(event, 'main')" ondrop="dropOnPanel(event, 'main')">
-            <div class="core-header">
-                <div class="core-title"><span style="color:var(--color-saldo); text-shadow: 0 0 8px var(--color-saldo);">●</span> <span>FLUJO PRESENTE (LIBRO DIARIO)</span></div>
-                <div style="display: flex; gap: 15px; align-items: center;">
-                    <div class="fugas-mini-kpi" title="Eficiencia de Gasto">
-                        <span>FUGAS DE SISTEMA:</span><strong id="txtTotalEvitable">0</strong>
-                        <span style="margin-left: 5px;">(<span id="txtPorcentajeFugas" style="color:var(--color-fuga); font-weight:bold;">0%</span>)</span>
-                    </div>
-                    <button class="btn-sys" onclick="let b=this; b.innerHTML='⏳...'; b.style.opacity='0.7'; exportarDataLink(); setTimeout(()=>{b.innerHTML='📥 DATA-LINK'; b.style.opacity='1';}, 2000)" style="background:var(--accent-blue); color:#fff; border:none; transition:all 0.2s;">📥 DATA-LINK</button>
-                </div>
-            </div>
-            
-            <div class="core-body">
-                <!-- 🛠️ FILA DE INSTRUMENTOS: 4 Paneles Simétricos -->
-                <div class="context-charts flujo" style="display: grid; grid-template-columns: 2fr 1fr; gap: 15px; background: transparent; padding: 15px 0; border: none;">
-    
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-        <div class="chart-box">
-            <div class="bd-overlay-kpis">
-                <div class="bd-badge">G: <span id="txtGastoTramo" style="color:var(--color-infra)">$0</span></div>
-                <div class="bd-badge">P: <span id="txtPromedioZoom" style="color:var(--text-main)">$0</span></div>
-            </div>
-            <h5 data-en="BURN-RATE TRAJECTORY">TRAYECTORIA (BURN-RATE)</h5>
-            <div class="canvas-container"><canvas id="chartBurnDown"></canvas></div>
-        </div>
-        
-        <div class="chart-box">
-            <h5 data-en="VITAL PULSE (BASE VS LEAK)">PULSO VITAL (BASE VS FUGA)</h5>
-            <div class="canvas-container"><canvas id="chartDiario"></canvas></div>
-        </div>
+    <div class="cabina">
+        <div id="hero"></div>
+        <div id="kpis"></div>
     </div>
+    <div id="semaforos"></div>
+    <div id="revision"></div>
 
-    <div style="display: grid; grid-template-rows: 1fr auto; gap: 15px;">
-        <div class="chart-box">
-            <h5 data-en="CATEGORICAL SPECTRUM">ESPECTRO CATEGÓRICO</h5>
-            <div class="canvas-container"><canvas id="chartPareto"></canvas></div>
-        </div>
-        
-        <div class="chart-box" style="border: 1px solid var(--border-color); background: rgba(0,0,0,0.2); justify-content: center;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <h5 style="margin:0; color:var(--text-muted);">ESTADO PRE-VUELO</h5>
-                <button class="btn-sys" onclick="abrirPreVuelo()" style="padding: 2px 8px; font-size: 0.6rem; border-color: var(--color-infra); color: var(--color-infra); background: rgba(163, 113, 247, 0.1);">⚙️ CONFIG</button>
+    <section class="vista on" data-g="main" data-v="flujo">
+        <div class="charts">
+            <div class="panel grafica">
+                <h5><span data-en="FREE FUEL OF THE CYCLE">COMBUSTIBLE LIBRE DEL CICLO</span><span>Variable <b id="txtGastoTramo">$0</b> · /día <b id="txtPromedioZoom">$0</b></span></h5>
+                <div class="lienzo"><canvas id="chartBurnDown"></canvas></div>
             </div>
-            <div class="pv-tank" style="height: 12px; border-radius: 6px; width: 100%; margin-bottom: 12px; background: rgba(255,255,255,0.05); overflow: hidden; display: flex;">
-                <div id="widget-barra-roja" class="pv-fill-rojo" style="width: 0%;"></div>
-                <div id="widget-barra-naranja" class="pv-fill-naranja" style="width: 0%;"></div>
-                <div id="widget-barra-verde" class="pv-fill-verde" style="width: 100%;"></div>
+            <div class="panel grafica">
+                <h5><span data-en="VITAL PULSE (BASE VS LEAK)">PULSO VITAL (BASE VS FUGA)</span></h5>
+                <div class="lienzo"><canvas id="chartDiario"></canvas></div>
             </div>
-            <div style="text-align: right; font-size: 1.4rem; font-weight: 900; color: var(--color-infra); font-family: monospace; text-shadow: 0 0 10px rgba(163, 113, 247, 0.3);">
-                $<span id="widget-txt-liquidez">0</span>
+            <div class="panel grafica">
+                <h5><span data-en="CATEGORY SPECTRUM">ESPECTRO CATEGÓRICO</span></h5>
+                <div class="lienzo"><canvas id="chartPareto"></canvas></div>
             </div>
         </div>
-    </div>
-</div>
 
-                <!-- 🛠️ MATRIZ DE GASTOS COMPLETA + TABLERO KANBAN FINANCIERO -->
-                <!-- CAMBIO: Grilla 55% / 45% (1.2fr 1fr) -->
-<div style="padding: 0 15px 20px 15px; width: 100%; max-width: 100%; margin: 0 auto; display: grid; grid-template-columns: 1.2fr 0.9fr 1.1fr; gap: 15px; height: calc(100vh - 480px); min-height: 350px;">
-                    
-                    <div style="background: var(--bg-panel); border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; box-shadow: 0 5px 25px rgba(0,0,0,0.2); display: flex; flex-direction: column;">
-                        <div style="padding: 6px 12px; background: rgba(0,0,0,0.4); border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 30; flex-shrink: 0;">
-                            <input type="text" id="inputBuscador" class="form-control" placeholder="🔍 Buscar en la matriz diaria..." autocomplete="off" oninput="actualizarDashboard()" style="width: 100%; max-width: 350px; height: 30px; background: var(--input-bg);">
-                        </div>
-                        <div style="flex-grow: 1; overflow-y: auto;">
-                            <table id="tablaGastos" class="data-grid" style="width: 100%; position: relative; border-collapse: collapse;">
-                                <thead style="position: sticky; top: 0; z-index: 20; background: #010409; outline: 1px solid var(--border-color);">
-                                    <tr>
-                                        <th style="width: 30px; text-align: center;"><input type="checkbox" id="checkAll" onchange="toggleAllChecks()"></th>
-                                        <th onclick="sortTable('fechaISO')" style="width: 10%;">Fecha</th>
-                                        <th onclick="sortTable('nombre')" style="width: 35%;">Descripción</th>
-                                        <th onclick="sortTable('catV')" style="width: 25%;">Categoría & Telemetría</th>
-                                        <th onclick="sortTable('monto')" style="text-align: right; width: 12%;">Monto ($)</th>
-                                        <th style="text-align: right; width: 13%;">Saldo Hist.</th>
-                                        <th style="text-align: center; width: 5%;">CMD</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="listaDetalle"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div style="background: var(--bg-panel); border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; box-shadow: 0 5px 25px rgba(0,0,0,0.2); display: flex; flex-direction: column;">
-                        <div style="padding: 10px 15px; background: rgba(0,0,0,0.4); border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
-                            <span style="font-size: 0.8rem; font-weight: 900; color: #8b949e; text-transform: uppercase; letter-spacing: 1px;">📊 DESGLOSE DE GASTOS</span>
-                        </div>
-                        <div style="flex-grow: 1; overflow-y: auto; padding: 10px;" id="listaDesgloseCentral">
-                            </div>
-                    </div>
-
-                    <div style="background: var(--bg-panel); border-radius: 8px; border: 1px solid var(--border-color); overflow: hidden; box-shadow: 0 5px 25px rgba(0,0,0,0.2); display: flex; flex-direction: column;">
-                        <div style="padding: 10px 15px; background: rgba(0,0,0,0.4); border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; flex-wrap: wrap; gap: 5px;">
-                            <span style="font-size: 0.8rem; font-weight: 900; color: #8b949e; text-transform: uppercase; letter-spacing: 1px;">⚙️ OBLIGACIONES & PROVISIONES</span>
-                            <div style="display:flex; gap: 5px;">
-                                <div title="Cuentas por Cobrar" style="font-size: 0.7rem; font-family: monospace; color: var(--color-saldo); background: rgba(46, 160, 67, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(46, 160, 67, 0.3);">+ $<span id="kpiMeDeben">0</span></div>
-                                <div title="Deuda Dura" style="font-size: 0.7rem; font-family: monospace; color: var(--color-fuga); background: rgba(248, 81, 73, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(248, 81, 73, 0.3);">- $<span id="kpiYoDebo">0</span></div>
-                                <div title="Fondos Comprometidos" style="font-size: 0.7rem; font-family: monospace; color: #8b949e; background: rgba(139, 148, 158, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(139, 148, 158, 0.3);">📌 $<span id="kpiPendientes">0</span></div>
-                            </div>
-                        </div>
-                        
-                        <div style="padding: 10px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border-color); display: flex; gap: 5px; flex-direction: column; flex-shrink: 0;">
-                            <div style="display:flex; gap:5px;">
-                                <input type="text" id="inputTerceroNombre" class="form-control" placeholder="Descripción de deuda o tarea pendiente..." style="flex:2; height:28px; font-size: 0.75rem;">
-                                <input type="text" id="inputTerceroMonto" class="form-control" placeholder="$ Monto (Aprox)" oninput="formatearEntradaNumerica(this)" style="flex:1; height:28px; font-size: 0.75rem; text-align:right;">
-                            </div>
-                            <div style="display:flex; gap:5px;">
-                                <button onclick="inyectarTercero('ME DEBEN')" style="flex:1; background:rgba(46, 160, 67, 0.15); color:var(--color-saldo); border:1px solid rgba(46, 160, 67, 0.4); border-radius:4px; font-size:0.65rem; font-weight:bold; cursor:pointer; height:24px;">➕ DEBEN</button>
-                                <button onclick="inyectarTercero('YO DEBO')" style="flex:1; background:rgba(248, 81, 73, 0.15); color:var(--color-fuga); border:1px solid rgba(248, 81, 73, 0.4); border-radius:4px; font-size:0.65rem; font-weight:bold; cursor:pointer; height:24px;">➖ DEBO</button>
-                                <button onclick="inyectarTercero('PENDIENTE')" style="flex:1; background:rgba(139, 148, 158, 0.15); color:#8b949e; border:1px solid rgba(139, 148, 158, 0.4); border-radius:4px; font-size:0.65rem; font-weight:bold; cursor:pointer; height:24px;">📌 PENDIENTE</button>
-                            </div>
-                        </div>
-                        <div style="flex-grow: 1; overflow-y: auto; padding: 10px;" id="listaTerceros"></div>
-                    </div>
-
-                </div> </div> </div>
-
-
-        <!-- ============================================== -->
-        <!-- 🔴 PANEL 2: MATRIZ TC                          -->
-        <!-- ============================================== -->
-        <div class="core-panel hidden" id="panelTC" style="border-color: rgba(248, 81, 73, 0.2); box-shadow: inset 0 0 30px rgba(248, 81, 73, 0.02);" ondragover="dragOverPanel(event, 'tc')" ondragleave="dragLeavePanel(event, 'tc')" ondrop="dropOnPanel(event, 'tc')">
-            <div class="core-header" style="background: rgba(248, 81, 73, 0.08); border-bottom-color: rgba(248, 81, 73, 0.2);">
-                <div class="core-title"><span style="color:var(--color-fuga); text-shadow: 0 0 8px var(--color-fuga);">●</span> <span>MATRIZ DE DEUDA TC</span></div>
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <div style="font-size:1.2rem; font-weight:900; color:var(--color-fuga); font-family: monospace; text-shadow: 0 0 10px rgba(248, 81, 73, 0.3);">$<span id="txtTotalTC">0</span></div>
-                    <button class="btn-sys" onclick="abrirGestorTC()" style="background-color: var(--color-fuga); color: white; border: none; box-shadow: 0 0 10px rgba(248, 81, 73, 0.4);">💳 GESTOR FACTURACIÓN</button>
+        <div class="cuerpo">
+            <div class="panel">
+                <div class="barra-panel">
+                    <input type="search" id="buscar" class="inp inp-s" data-inp="busca" placeholder="🔍 Buscar en la matriz diaria…" autocomplete="off">
+                    <button class="btn btn-s" data-act="exportar">📥 DATA-LINK</button>
                 </div>
-            </div>
-            
-            <div class="core-body">
-                <div class="context-charts tc">
-                    <div class="chart-box" style="border-color: rgba(248, 81, 73, 0.3);"><h5 style="color:var(--color-fuga);">HORIZONTE DE DEUDA TC (6M)</h5><div class="canvas-container"><canvas id="chartRadar"></canvas></div></div>
-                    
-                    <!-- 🛠️ MÓDULO WHAT-IF SIMULATOR -->
-                    <div class="chart-box" style="border-color: rgba(121, 192, 255, 0.3); justify-content: space-between; background: rgba(31, 111, 235, 0.02);">
-                        <h5 style="color:#79c0ff; text-shadow: 0 0 8px rgba(121, 192, 255, 0.4);">MÓDULO DE SIMULACIÓN "WHAT-IF"</h5>
-                        <p style="font-size: 0.65rem; color: var(--text-muted); text-align: center; margin: 0 0 10px 0; font-weight: 600;">CONTROL PREALIMENTADO: Evalúa el impacto de un prepago de capital sobre la curva de deuda a 6 meses.</p>
-
-                        <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 10px; align-items: center; flex-grow: 1; justify-content: center; box-shadow: inset 0 0 15px rgba(0,0,0,0.5);">
-                            <label style="font-size: 0.65rem; font-weight: 800; color: var(--text-main); text-transform: uppercase;">Capital a Inyectar (Prepago)</label>
-                            
-                            <div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 250px;">
-                                <span style="font-size: 1.2rem; color: var(--color-saldo); font-weight: 900; text-shadow: 0 0 10px rgba(46,160,67,0.4);">$</span>
-                                <input type="text" id="inputSimuladorTC" class="form-control" style="font-size: 1.1rem; font-family: monospace; color: var(--color-saldo); font-weight: 900; text-align: right; border-color: var(--color-saldo); background: #010409;" inputmode="numeric" placeholder="0" oninput="formatearEntradaNumerica(this)">
-                            </div>
-
-                            <div style="display: flex; gap: 10px; width: 100%; max-width: 250px; margin-top: 5px;">
-                                <button class="btn-sys" onclick="resetearSimulacionTC()" style="flex: 1; border-color: var(--text-muted); color: var(--text-muted);">RESET</button>
-                                <button class="btn-sys" onclick="ejecutarSimulacionTC()" style="flex: 2; background: rgba(46, 160, 67, 0.15); border-color: var(--color-saldo); color: var(--color-saldo); box-shadow: 0 0 10px rgba(46, 160, 67, 0.2);">SIMULAR IMPACTO</button>
-                            </div>
-                        </div>
-                    </div>
+                <div id="sel-barra" hidden>
+                    <span id="sel-n"></span>
+                    <select id="sel-cat" class="inp inp-s"></select>
+                    <button class="btn btn-s btn-p" data-act="sel-categorizar">Categorizar</button>
+                    <button class="btn btn-s btn-d" data-act="sel-borrar">🗑️ Eliminar</button>
                 </div>
-
-                <div style="padding: 12px; border-bottom: 1px solid rgba(248, 81, 73, 0.2); border-top: 1px solid rgba(248, 81, 73, 0.2); background: rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 30;">
-                    <div id="boxImpactoTC" class="tc-impact-box" style="display:none;">
-                        <span id="lblImpactoMes">⚠️ ALARMA DE IMPACTO PRÓX. MES</span>
-                        <strong id="txtImpactoMonto">$0</strong>
-                        <div style="flex:1;"></div>
-                        <button class="btn-sys" onclick="exportarDataLinkTC()" style="border-color: var(--color-fuga); color: var(--color-fuga); background: transparent; padding: 4px 10px;">📥 EXPORTAR</button>
-                    </div>
-                    <div id="barraAccionesTC" style="display:none; background: rgba(0,0,0,0.8); border: 1px solid var(--border-color); color: white; padding: 8px 15px; border-radius: 6px; justify-content: space-between; align-items: center; margin-top: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.4);">
-                        <span id="txtSeleccionadosTC" style="font-weight: 900; font-size: 0.8rem; letter-spacing: 1px; color: var(--text-main);">0 SELECCIONADAS</span>
-                        <div style="display: flex; gap: 10px;">
-                            <button onclick="marcarFacturadosTC()" style="background: rgba(46, 160, 67, 0.2); color: var(--color-saldo); border: 1px solid var(--color-saldo); padding: 6px 15px; border-radius: 4px; font-weight: 900; cursor: pointer; font-size: 0.75rem; text-transform: uppercase;">🔒 FACTURAR OFICIAL</button>
-                            <button onclick="ejecutarPurgaMasivaTC()" style="background: rgba(248, 81, 73, 0.2); color: var(--color-fuga); border: 1px solid var(--color-fuga); padding: 6px 15px; border-radius: 4px; font-weight: 900; cursor: pointer; font-size: 0.75rem; text-transform: uppercase;">🗑️ PURGAR PAGADAS</button>
-                        </div>
-                    </div>
-
-                    <table id="tablaCuotas" class="data-grid">
-                        <thead style="background: rgba(248, 81, 73, 0.05);">
-                            <tr>
-                                <th style="width: 30px; text-align: center;"><input type="checkbox" id="checkMaestroTC" onclick="toggleTodosTC(this)" style="accent-color: var(--color-fuga);"></th>
-                                <th>Ciclo/Cuota</th><th>Comercio Asociado</th><th style="text-align: right;">Cuota ($)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="listaDetalleTC"></tbody>
-                    </table>
-                </div> <!-- 🟢 CIERRE zona sticky -->
-            </div> <!-- 🟢 CIERRE EXACTO core-body (panelTC) -->
-        </div> <!-- 🟢 CIERRE EXACTO panelTC -->
-        <!-- ============================================== -->
-        <!-- 🔴 PANEL 2: MATRIZ TC                          -->
-        <!-- ============================================== -->
-        <div class="core-panel hidden" id="panelTC" style="border-color: rgba(248, 81, 73, 0.2); box-shadow: inset 0 0 30px rgba(248, 81, 73, 0.02);" ondragover="dragOverPanel(event, 'tc')" ondragleave="dragLeavePanel(event, 'tc')" ondrop="dropOnPanel(event, 'tc')">
-            <div class="core-header" style="background: rgba(248, 81, 73, 0.08); border-bottom-color: rgba(248, 81, 73, 0.2);">
-                <div class="core-title"><span style="color:var(--color-fuga); text-shadow: 0 0 8px var(--color-fuga);">●</span> <span>MATRIZ DE DEUDA TC</span></div>
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <div style="font-size:1.2rem; font-weight:900; color:var(--color-fuga); font-family: monospace; text-shadow: 0 0 10px rgba(248, 81, 73, 0.3);">$<span id="txtTotalTC">0</span></div>
-                    <button class="btn-sys" onclick="calibrarMatrizTC()" style="background-color: var(--color-fuga); color: white; border: none; box-shadow: 0 0 10px rgba(248, 81, 73, 0.4);">💳 CALIBRAR BANCO</button>
-                </div>
-            </div>
-            
-            <div class="core-body">
-                <div class="context-charts tc">
-                    <div class="chart-box" style="border-color: rgba(248, 81, 73, 0.3);"><h5 style="color:var(--color-fuga);">HORIZONTE DE DEUDA TC (6M)</h5><div class="canvas-container"><canvas id="chartRadar"></canvas></div></div>
-                    
-                    <!-- 🛠️ MÓDULO WHAT-IF SIMULATOR -->
-                    <div class="chart-box" style="border-color: rgba(121, 192, 255, 0.3); justify-content: space-between; background: rgba(31, 111, 235, 0.02);">
-                        <h5 style="color:#79c0ff; text-shadow: 0 0 8px rgba(121, 192, 255, 0.4);">MÓDULO DE SIMULACIÓN "WHAT-IF"</h5>
-                        <p style="font-size: 0.65rem; color: var(--text-muted); text-align: center; margin: 0 0 10px 0; font-weight: 600;">CONTROL PREALIMENTADO: Evalúa el impacto de un prepago de capital sobre la curva de deuda a 6 meses.</p>
-
-                        <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; gap: 10px; align-items: center; flex-grow: 1; justify-content: center; box-shadow: inset 0 0 15px rgba(0,0,0,0.5);">
-                            <label style="font-size: 0.65rem; font-weight: 800; color: var(--text-main); text-transform: uppercase;">Capital a Inyectar (Prepago)</label>
-                            
-                            <div style="display: flex; align-items: center; gap: 10px; width: 100%; max-width: 250px;">
-                                <span style="font-size: 1.2rem; color: var(--color-saldo); font-weight: 900; text-shadow: 0 0 10px rgba(46,160,67,0.4);">$</span>
-                                <input type="text" id="inputSimuladorTC" class="form-control" style="font-size: 1.1rem; font-family: monospace; color: var(--color-saldo); font-weight: 900; text-align: right; border-color: var(--color-saldo); background: #010409;" inputmode="numeric" placeholder="0" oninput="formatearEntradaNumerica(this)">
-                            </div>
-
-                            <div style="display: flex; gap: 10px; width: 100%; max-width: 250px; margin-top: 5px;">
-                                <button class="btn-sys" onclick="resetearSimulacionTC()" style="flex: 1; border-color: var(--text-muted); color: var(--text-muted);">RESET</button>
-                                <button class="btn-sys" onclick="ejecutarSimulacionTC()" style="flex: 2; background: rgba(46, 160, 67, 0.15); border-color: var(--color-saldo); color: var(--color-saldo); box-shadow: 0 0 10px rgba(46, 160, 67, 0.2);">SIMULAR IMPACTO</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="padding: 12px; border-bottom: 1px solid rgba(248, 81, 73, 0.2); border-top: 1px solid rgba(248, 81, 73, 0.2); background: rgba(0,0,0,0.2); position: sticky; top: 0; z-index: 30;">
-                    <div id="boxImpactoTC" class="tc-impact-box" style="display:none;">
-                        <span id="lblImpactoMes">⚠️ ALARMA DE IMPACTO PRÓX. MES</span>
-                        <strong id="txtImpactoMonto">$0</strong>
-                        <div style="flex:1;"></div>
-                        <button class="btn-sys" onclick="exportarTablaBunker('tablaCuotas', 'Bunker_Proyeccion_TC')" style="border-color: var(--color-fuga); color: var(--color-fuga); background: transparent; padding: 4px 10px;">📥 EXPORTAR</button>
-                    </div>
-                    <div id="barraAccionesTC" style="display:none; background: rgba(0,0,0,0.8); border: 1px solid var(--border-color); color: white; padding: 8px 15px; border-radius: 6px; justify-content: space-between; align-items: center; margin-top: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.4);">
-                        <span id="txtSeleccionadosTC" style="font-weight: 900; font-size: 0.8rem; letter-spacing: 1px; color: var(--text-main);">0 SELECCIONADAS</span>
-                        <div style="display: flex; gap: 10px;">
-                            <button onclick="marcarFacturadosTC()" style="background: rgba(46, 160, 67, 0.2); color: var(--color-saldo); border: 1px solid var(--color-saldo); padding: 6px 15px; border-radius: 4px; font-weight: 900; cursor: pointer; font-size: 0.75rem; text-transform: uppercase;">🔒 FACTURAR OFICIAL</button>
-                            <button onclick="ejecutarPurgaMasivaTC()" style="background: rgba(248, 81, 73, 0.2); color: var(--color-fuga); border: 1px solid var(--color-fuga); padding: 6px 15px; border-radius: 4px; font-weight: 900; cursor: pointer; font-size: 0.75rem; text-transform: uppercase;">🗑️ PURGAR PAGADAS</button>
-                        </div>
-                    </div>
-
-                <table id="tablaCuotas" class="data-grid">
-                    <thead style="background: rgba(248, 81, 73, 0.05);">
+                <div class="tabla-scroll">
+                    <table class="grid">
+                        <thead>
                         <tr>
-                            <th style="width: 30px; text-align: center;"><input type="checkbox" id="checkMaestroTC" onclick="toggleTodosTC(this)" style="accent-color: var(--color-fuga);"></th>
-                            <th>Ciclo/Cuota</th><th>Comercio Asociado</th><th style="text-align: right;">Cuota ($)</th>
+                            <th><input type="checkbox" data-chg="sel-todo" aria-label="Seleccionar todo"></th>
+                            <th data-act="orden" data-col="t">Fecha ↕</th>
+                            <th data-act="orden" data-col="nombre">Descripción ↕</th>
+                            <th data-act="orden" data-col="cat">Categoría ↕</th>
+                            <th class="n" data-act="orden" data-col="monto">Monto ↕</th>
+                            <th class="n">Saldo hist.</th>
+                            <th></th>
                         </tr>
-                    </thead>
-                    <tbody id="listaDetalleTC"></tbody>
-                </table>
-            </div> <!-- CIERRE core-body de panelTC -->
-        </div> <!-- CIERRE panelTC -->
-    </div> <!-- CIERRE dual-core -->
-    
-    <div id="massActionsBar" class="floating-mass-actions" style="display: none;">
-        <span id="massCount" style="font-weight:900; font-size:0.85rem; letter-spacing: 0.5px;">0 SEL</span>
-        <select id="massCategorySelect" class="form-control" style="width:220px; height: 30px; border-color:var(--color-edit);"></select>
-        <button class="btn-sys" style="background:var(--color-edit); color:#000; font-weight:900;" onclick="massCategorize()">MUTE/CAT</button>
-        <button class="btn-sys" style="background:rgba(248,81,73,0.2); border-color:var(--color-fuga); font-size:1.1rem; color:var(--color-fuga);" onclick="massDelete()">🗑️</button>
-    </div>
-</div>
-
-<div id="modal-historian" style="display:none; position:fixed; inset:0; background:rgba(3, 5, 8, 0.95); z-index:25000; flex-direction:column; align-items:center; justify-content:center; backdrop-filter:blur(10px); padding:20px;">
-    <div class="hist-box" style="position: relative;">
-        <button onclick="document.getElementById('modal-historian').style.display='none'" style="position:absolute; top:12px; right:15px; background:var(--bg-panel); border:1px solid var(--border-color); color:var(--text-muted); border-radius:50%; width:32px; height:32px; cursor:pointer; font-weight:bold; z-index:100; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: color 0.2s, border-color 0.2s;" onmouseover="this.style.color='var(--color-fuga)'; this.style.borderColor='var(--color-fuga)';" onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border-color)';">✕</button>
-        
-        <div class="hist-header">
-            <h3 style="color:var(--color-fuga); margin:0; display:flex; align-items:center; gap:10px;"><span style="font-size:1.5rem;">⚠️</span> HISTORIAN LOG</h3>
-        </div>
-        <div class="hist-body" id="historian-content"></div>
-    </div>
-</div>
-
-<div id="modal-dia-cero" style="display:none; position:fixed; inset:0; background: rgba(3, 5, 8, 0.95); z-index: 20000; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); padding: 10px;">
-    <div class="pv-container">
-        <button onclick="cerrarPreVuelo()" style="position:absolute; top:15px; right:15px; background:var(--bg-panel); border:1px solid var(--border-color); color:var(--text-muted); border-radius:50%; width:32px; height:32px; cursor:pointer; font-weight:bold; z-index:100; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: color 0.2s, border-color 0.2s;" onmouseover="this.style.color='var(--color-fuga)'; this.style.borderColor='var(--color-fuga)';" onmouseout="this.style.color='var(--text-muted)'; this.style.borderColor='var(--border-color)';">✕</button>
-
-        <div class="pv-header">
-            <h2 class="pv-title" data-en="DAY ZERO SIMULATOR">SIMULADOR DÍA CERO</h2>
-            <div class="pv-subtitle" data-en="FEEDFORWARD CONTROL FOR">CONTROL PREALIMENTADO DE LIQUIDEZ MES DE <span id="pv-mes-label" style="color:#fff; font-weight:bold;">--</span></div>
-        </div>
-        
-        <div class="pv-tank-wrapper">
-            <div class="pv-tank-label">
-                <span data-en="Hard Deductions">Deducciones Duras</span>
-                <span data-en="Net Maneuver Liquidity">Liquidez Neta de Maniobra</span>
+                        </thead>
+                        <tbody id="mov-tbody"></tbody>
+                    </table>
+                </div>
             </div>
-            <div class="pv-tank">
-                <div id="pv-barra-roja" class="pv-fill-rojo" style="width: 0%;"></div>
-                <div id="pv-barra-naranja" class="pv-fill-naranja" style="width: 0%;"></div>
-                <div id="pv-barra-verde" class="pv-fill-verde" style="width: 100%;"></div>
-            </div>
-            <div class="pv-liquidez-text">$<span id="pv-txt-liquidez">0</span></div>
-            <div class="pv-certeza" id="pv-certeza-container">CERTEZA DEL CÁLCULO: <span id="pv-certeza-pct" style="color:var(--color-fuga);">0%</span></div>
-            
-            <div style="text-align: center; margin-top: 15px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.05);">
-                <span style="font-size: 0.7rem; color: #8b949e; font-weight: 800; letter-spacing: 2px;">PRESUPUESTO DIARIO (MÁXIMO PERMITIDO)</span><br>
-                <span style="font-size: 1.6rem; color: #58a6ff; font-weight: 900; font-family: monospace; text-shadow: 0 0 15px rgba(88, 166, 255, 0.4);">$<span id="pv-txt-diario">0</span><span style="font-size: 0.9rem; color: #8b949e;"> / día</span></span>
-            </div>
-        </div>
 
-        <div class="pv-body">
-            <div class="pv-grid">
-                
-                <!-- COLUMNA 1: DEDUCCIONES CRÍTICAS -->
-                <div class="pv-section">
-                    <div class="pv-section-title" style="color:var(--color-fuga);"><span style="font-size:1rem;">💳</span> Deducciones Críticas</div>
-                    
-                    <div class="pv-input-group" style="background:rgba(46,160,67,0.1); border-color:var(--color-saldo);">
-                        <label style="color:var(--color-saldo);">Sueldo (Ingreso)</label>
-                        <input type="text" id="pv-sueldo" class="pv-input" style="color:var(--color-saldo); border-color:var(--color-saldo);" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();">
-                    </div>
-                    
-                    <div class="pv-input-group">
-                        <label>TC Nacional</label>
-                        <button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-tc-nac')">EST</button>
-                        <input type="text" id="pv-tc-nac" class="pv-input" style="color:var(--color-fuga); width:100px;" placeholder="0" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();">
-                    </div>
-
-                    <div class="pv-input-group" style="background:rgba(210,153,34,0.1); border: 1px dashed #d29922;">
-                        <label style="color:#d29922;">Extra (Comodín)</label>
-                        <button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-comodin')" style="border-color:#d29922; color:#d29922;">EST</button>
-                        <input type="text" id="pv-comodin" class="pv-input" style="color:#d29922; width:100px;" placeholder="0" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();">
-                    </div>
-                    
-                    <div style="display:flex; flex-direction:column; width:100%; background: rgba(0,0,0,0.3); border-radius: 12px; border: 1px solid rgba(248,81,73,0.3); margin-bottom: 10px; padding: 12px 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap:10px;">
-                            <div style="flex:1;">
-                                <label style="font-size: 0.8rem; font-weight: 900; color: var(--text-main); text-transform: uppercase;">TC Internacional</label>
-                                <span id="lbl-dolar-actual" style="display:block; font-size:0.65rem; color:var(--text-muted); font-family:monospace; margin-top:4px;">Consultando USD...</span>
-                            </div>
-                            <button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-tc-int')">EST</button>
-                            <input type="text" id="pv-tc-int" class="pv-input" style="color:var(--color-fuga); width:100px;" placeholder="US$ 0.00" data-estado="est" inputmode="decimal" oninput="this.value = this.value.replace(/[^0-9.,]/g, ''); calcularDiaCero();">
+            <div class="lateral">
+                <div class="panel">
+                    <h3>📊 Desglose de gastos</h3>
+                    <div id="desglose" class="relleno"></div>
+                </div>
+                <div class="panel">
+                    <h3>⚙️ Obligaciones y provisiones</h3>
+                    <div class="relleno">
+                        <div id="terc-kpis" class="terc-ks"></div>
+                        <div style="display:flex; gap:6px; margin:8px 0;">
+                            <input type="text" id="terc-nombre" class="inp inp-s" placeholder="Deuda o pendiente…" style="flex:2">
+                            <input type="text" id="terc-monto" class="inp inp-s n" placeholder="$ Monto" data-inp="miles" inputmode="numeric" style="flex:1">
                         </div>
-                        <div id="pv-tc-int-clp" style="text-align:right; font-size:0.85rem; color:var(--color-fuga); font-family:monospace; font-weight:900; margin-top:10px; border-top: 1px dashed rgba(248,81,73,0.3); padding-top: 10px;">~ $0 CLP</div>
+                        <div style="display:flex; gap:6px; margin-bottom:10px;">
+                            <button class="btn btn-s verde" style="flex:1" data-act="terc-add" data-tipo="ME DEBEN">➕ DEBEN</button>
+                            <button class="btn btn-s rojo" style="flex:1" data-act="terc-add" data-tipo="YO DEBO">➖ DEBO</button>
+                            <button class="btn btn-s" style="flex:1" data-act="terc-add" data-tipo="PENDIENTE">📌 PENDIENTE</button>
+                        </div>
+                        <div id="terc-lista"></div>
                     </div>
-                    
-                    <div class="pv-input-group">
-                        <label>Línea de Crédito</label>
-                        <button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-linea')">EST</button>
-                        <input type="text" id="pv-linea" class="pv-input" style="color:var(--color-fuga);" placeholder="Auto" data-estado="est" inputmode="numeric" pattern="[0-9]*" readonly>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="vista" data-g="main" data-v="tc">
+        <div class="tc-head">
+            <h2>Matriz de deuda TC · compromiso total <span class="tc-total">$0</span></h2>
+            <div class="acciones">
+                <button class="btn" data-act="nuevo">+ Compra con TC</button>
+                <button class="btn btn-p" data-act="gestor">💳 GESTOR FACTURACIÓN</button>
+                <button class="btn" data-act="tc-exportar">📥 EXPORTAR</button>
+            </div>
+        </div>
+        <div id="tc-resumen"></div>
+        <div class="charts dos">
+            <div class="panel grafica">
+                <h5><span data-en="TC DEBT HORIZON (6M)">HORIZONTE DE DEUDA TC (6M)</span></h5>
+                <div class="lienzo"><canvas id="chartRadar"></canvas></div>
+            </div>
+            <div class="panel grafica">
+                <h5><span data-en="WHAT-IF SIMULATOR">SIMULADOR “WHAT-IF”</span></h5>
+                <div class="sim">
+                    <span class="nota">¿Cómo queda la curva si prepagas capital hoy?</span>
+                    <input type="text" id="sim-monto" class="inp verde" data-inp="miles" inputmode="numeric" placeholder="$ prepago">
+                    <div class="acciones">
+                        <button class="btn" data-act="sim-reset">RESET</button>
+                        <button class="btn btn-p" data-act="sim">SIMULAR IMPACTO</button>
                     </div>
                 </div>
-
-                <!-- COLUMNA 2: CARGA ESTRUCTURAL -->
-                <div class="pv-section">
-                    <div class="pv-section-title" style="color:var(--color-infra);"><span style="font-size:1rem;">🏢</span> Carga Estructural</div>
-                    <div class="pv-input-group"><label>Arriendo</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-arriendo')">EST</button><input type="text" id="pv-arriendo" class="pv-input" value="330.000" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>UDEC 2024</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-udec')">EST</button><input type="text" id="pv-udec" class="pv-input" value="48.000" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>CAE</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-cae')">EST</button><input type="text" id="pv-cae" class="pv-input" value="38.742" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                </div>
-
-                <!-- COLUMNA 3: SERV. BÁSICOS HOGAR -->
-                <div class="pv-section">
-                    <div class="pv-section-title" style="color:#d29922;"><span style="font-size:1rem;">⚡</span> Serv. Básicos Hogar</div>
-                    <div class="pv-input-group"><label>Gastos Comunes</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-ggcc')">EST</button><input type="text" id="pv-ggcc" class="pv-input" value="63.220" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>Luz</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-luz')">EST</button><input type="text" id="pv-luz" class="pv-input" value="20.000" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>Agua</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-agua')">EST</button><input type="text" id="pv-agua" class="pv-input" value="8.000" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>Gas</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-gas')">EST</button><input type="text" id="pv-gas" class="pv-input" value="0" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                </div>
-
-                <!-- COLUMNA 4: OP. COMPLEMENTARIA -->
-                <div class="pv-section">
-                    <div class="pv-section-title" style="color:#58a6ff;"><span style="font-size:1rem;">📱</span> Op. Complementaria</div>
-                    <div class="pv-input-group"><label>Celu Mio</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-celu')">EST</button><input type="text" id="pv-celu" class="pv-input" value="13.990" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>Movistar Madre</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-madre')">EST</button><input type="text" id="pv-madre" class="pv-input" value="19.290" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group" title="YT Premium, Disney, Icloud, Google, Spotify, HBO"><label>Pack Subs</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-subs')">EST</button><input type="text" id="pv-subs" class="pv-input" value="20.540" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                    <div class="pv-input-group"><label>Seguro Auto</label><button class="btn-estado est" onclick="toggleEstadoPV(this, 'pv-seguro')">EST</button><input type="text" id="pv-seguro" class="pv-input" value="38.300" data-estado="est" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this); calcularDiaCero();"></div>
-                </div>
-                
             </div>
         </div>
-        
-        <div class="pv-footer">
-            <button class="btn-pv-close" onclick="cerrarPreVuelo()">CERRAR VISOR</button>
-            <button class="btn-pv-launch" onclick="guardarPerfilFijo()" style="background: linear-gradient(135deg, #2ea043, #238636) !important; box-shadow: 0 8px 25px rgba(46, 160, 67, 0.3) !important;">💾 GUARDAR VALORES BASE</button>
+        <div class="panel">
+            <div id="tc-barra" hidden>
+                <span id="tc-sel-n"></span>
+                <button class="btn btn-s" data-act="tc-facturar">🔒 Facturar oficial</button>
+                <button class="btn btn-s btn-p" data-act="tc-pagar">✓ Marcar pagadas</button>
+                <button class="btn btn-s btn-d" data-act="tc-purgar">🗑️ Purgar</button>
+            </div>
+            <div class="tabla-scroll">
+                <table class="grid">
+                    <thead>
+                    <tr>
+                        <th><input type="checkbox" data-chg="tc-todo" aria-label="Seleccionar todo"></th>
+                        <th>Cuota</th>
+                        <th>Comercio</th>
+                        <th class="n">Monto</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tc-tbody"></tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    </section>
 </div>
-    
-<script>   
-    function switchPCPanel(viewId) {
-        document.querySelectorAll('.core-panel').forEach(p => p.classList.add('hidden'));
-        document.querySelectorAll('.btn-sys').forEach(b => {
-            if(b.id && b.id.startsWith('tabBtn')) { 
-                b.style.background = 'transparent'; b.style.color = 'var(--text-main)'; 
-                b.style.borderColor = 'var(--border-color)'; b.style.boxShadow = 'none';
-            }
-        });
-        
-        if(viewId === 'main') {
-            document.getElementById('panelMain').classList.remove('hidden');
-            let btn = document.getElementById('tabBtnFlujo');
-            btn.style.background = 'rgba(163, 113, 247, 0.15)'; btn.style.color = 'white'; 
-            btn.style.borderColor = 'var(--color-infra)'; btn.style.boxShadow = '0 0 15px rgba(163, 113, 247, 0.2)';
-        } else if(viewId === 'tc') {
-            document.getElementById('panelTC').classList.remove('hidden');
-            let btn = document.getElementById('tabBtnTC');
-            btn.style.background = 'rgba(163, 113, 247, 0.15)'; btn.style.color = 'white'; 
-            btn.style.borderColor = 'var(--color-infra)'; btn.style.boxShadow = '0 0 15px rgba(163, 113, 247, 0.2)';
-        }
-    }
-</script>
 
-<style>
-    /* =========================================
-       🟣 PURGA FINTECH V4: SILENCIANDO RUIDO VISUAL (PC)
-       ========================================= */
-        
-    /* 1. Reloj y Botón SYNC (Chao Verde) */
-    .cronos { color: var(--text-main) !important; border-color: var(--border-color) !important; background: rgba(0,0,0,0.5) !important; text-shadow: none !important; }
-    .btn-sys[onclick*="triggerSync"] { color: var(--text-muted) !important; border-color: var(--border-color) !important; background: transparent !important; }
-    .btn-sys[onclick*="triggerSync"]:hover { color: var(--color-infra) !important; border-color: var(--color-infra) !important; background: rgba(163, 113, 247, 0.1) !important; }
-
-    /* 2. Navegador de Tiempo (Borde y Mes - Chao Verde) */
-    .time-navigator-panel { border-left-color: var(--color-infra) !important; }
-    #navMesConceptual { color: var(--color-infra) !important; }
-
-    /* 3. Pestañas Superiores (Forzar Morado al estar activas) */
-    .btn-sys[id^="tabBtn"] { transition: all 0.3s ease; }
-    .btn-sys[id^="tabBtn"][style*="background: rgba"] { background: rgba(163, 113, 247, 0.15) !important; border-color: var(--color-infra) !important; box-shadow: 0 0 15px rgba(163, 113, 247, 0.2) !important; color: #fff !important; }
-
-    /* 4. Etiqueta CMD vertical (Chao Amarillo) */
-    .ribbon-title { color: var(--color-infra) !important; text-shadow: 0 0 10px rgba(163, 113, 247, 0.5) !important; }
-    .command-ribbon { border-left-color: var(--color-infra) !important; }
-
-    /* 5. Caja "Estado Pre-Vuelo" (Chao Naranja, Hola Gris/Morado) */
-    .chart-box[style*="border-top: 3px solid #ff9800"] { border-top-color: var(--border-color) !important; background: rgba(0, 0, 0, 0.2) !important; }
-    .chart-box h5[style*="color:#ff9800"] { color: var(--text-muted) !important; text-shadow: none !important; }
-    
-    /* 🎁 SORPRESA PC: FÍSICA Y GRAVEDAD EN KPIs */
-    .kpi-card { 
-        transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s, border-color 0.2s; 
-        cursor: default;
-    }
-    .kpi-card:hover { 
-        transform: translateY(-4px); 
-        box-shadow: 0 10px 25px rgba(163, 113, 247, 0.15); 
-        border-color: rgba(163, 113, 247, 0.4); 
-        background: linear-gradient(180deg, rgba(163, 113, 247, 0.05) 0%, transparent 100%);
-    }
-    .kpi-card:hover h4 { color: var(--color-infra) !important; }
-</style>
-<!-- 🛠️ CACHE BUSTER: Obligamos al PC a descargar el motor fresco -->
-<script src="motor.js?v=16.0"></script>
-<div id="modal-cmd" style="display:none; position:fixed; inset:0; background:rgba(3, 5, 8, 0.85); z-index:30000; align-items:center; justify-content:center; backdrop-filter:blur(10px);">
-    <div style="width: 100%; max-width: 650px; background: var(--bg-panel); border: 1px solid var(--border-color); border-top: 4px solid var(--color-infra); border-radius: 16px; padding: 25px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
-            <h3 style="margin:0; color:var(--text-main); font-weight:900; letter-spacing: 1px;">⚡ GESTIONAR OPERACIÓN</h3>
-            <button onclick="document.getElementById('modal-cmd').style.display='none'" style="background:transparent; border:1px solid var(--border-color); color:var(--text-muted); border-radius:50%; width:32px; height:32px; cursor:pointer; font-weight:bold; transition:all 0.2s;">✕</button>
-        </div>
-        
-        <input type="hidden" id="editId">
-        
-        <div style="display:flex; gap:15px; margin-bottom: 15px;">
-            <div class="form-group" style="flex:2;">
-                <label>Monto ($)</label>
-                <input type="text" id="inputMonto" class="form-control" inputmode="numeric" pattern="[0-9]*" oninput="formatearEntradaNumerica(this)" style="font-size:1.8rem; font-weight:900; color:var(--color-infra); height: 55px; text-align:right; font-family:monospace; background:#010409;" placeholder="0">
-            </div>
-            <div class="form-group" style="flex:1;">
-                <label>Fecha</label>
-                <input type="datetime-local" id="inputFecha" class="form-control" style="height: 55px; background:#010409;">
-            </div>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 15px;">
-            <label>Descripción</label>
-            <input type="text" id="inputNombre" class="form-control" placeholder="[ AUTO-PILOTO ] Ingresa detalle..." autocomplete="off" style="background:#010409; font-weight:bold;">
-        </div>
-
-        <div style="display:flex; gap:10px; margin-bottom: 25px;">
-            <div class="form-group" style="flex:1;"><label>Flujo</label><select id="inputTipo" class="form-control" style="background:#010409;"><option value="Gasto">Gasto Variable</option><option value="Gasto Fijo">Gasto Fijo</option><option value="Ingreso">Ingreso Extra</option><option value="Por Cobrar">Préstamo (CxC)</option><option value="Ahorro">Ahorro / Neutro</option></select></div>
-            <div class="form-group" style="flex:1.5;"><label>Categoría</label><select id="inputCategoria" class="form-control" style="background:#010409;"></select></div>
-            <div class="form-group" style="flex:0.8;" id="boxFuga"><label>% Fuga</label><select id="inputFuga" class="form-control" style="background:#010409;"><option value="100">100%</option><option value="50">50%</option><option value="0" selected>0%</option></select></div>
-            <div class="form-group" id="boxCuotas" style="display:none; flex:0.8;"><label>Cuotas</label><select id="inputCuotas" class="form-control" style="background:#010409;"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="6">6</option><option value="12">12</option></select></div>
-        </div>
-
-        <div style="display:flex; gap:10px;">
-            <button id="btnCancelarPC" onclick="limpiarFormulario(); document.getElementById('modal-cmd').style.display='none';" style="flex:1; padding:15px; background:var(--bg-subpanel); border:1px solid var(--border-color); color:var(--text-muted); border-radius:8px; font-weight:900; cursor:pointer;">CANCELAR</button>
-            <button id="btnGuardar" onclick="agregarMovimiento(); document.getElementById('modal-cmd').style.display='none';" style="flex:2; padding:15px; background:linear-gradient(135deg, var(--color-infra), #8a4af3); color:#fff; border:none; border-radius:8px; font-weight:900; font-size:1.1rem; cursor:pointer; box-shadow: 0 8px 20px rgba(163, 113, 247, 0.4);">REGISTRAR OPERACIÓN</button>
-        </div>
-    </div>
+<div class="modal" id="modal-form">
+    <div class="modal-box"><div id="form-host"></div></div>
 </div>
-    
+
+<script src="motor.js?v=18.0"></script>
 </body>
 </html>
